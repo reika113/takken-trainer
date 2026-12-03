@@ -283,6 +283,27 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--m
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .form .full{grid-column:1/-1}
 
+/* study plan */
+.ptasks{display:flex;flex-direction:column;gap:8px}
+.ptask{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.ptask .pt{min-width:0;line-height:1.5}
+.ptask.done{opacity:.62} .ptask.done b{text-decoration:line-through}
+.ptask.late{border-color:var(--sakura)}
+.pchk{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--sakura);background:var(--sheet);color:var(--sakura-deep);font-weight:700;padding:0}
+.ptask.done .pchk{background:var(--sakura-soft)}
+.chip.late{border-color:var(--sakura);color:var(--sakura-deep)}
+.pgrp{font-size:.74rem;color:var(--muted);letter-spacing:.1em;margin-top:6px}
+.ptg{width:100%;min-height:40px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:2px 6px}
+.ptg b{color:var(--leaf);font-size:1rem} .ptg small{font-size:.68rem;color:var(--muted)}
+.ptg.over{background:var(--sakura-soft)} .ptg.over small{color:var(--sakura-deep)}
+.prd{display:flex;align-items:center;justify-content:center;gap:4px;padding:2px 6px}
+.prd button{border:1px solid var(--line);background:var(--sheet);border-radius:8px;width:26px;height:26px;line-height:1;padding:0;font-size:.9rem}
+.prd button:disabled{opacity:.35}
+.dots{letter-spacing:1px;color:var(--sakura-deep);font-size:.8rem}
+td small.lt{color:var(--sakura-deep);font-size:.66rem} td small.muted{font-size:.66rem}
+.grid tr.cur th.stick{box-shadow:inset 3px 0 0 var(--sakura-deep)}
+.grid tr.wkcur td,.grid tr.wkcur th{background:var(--sakura-soft)}
+@media (max-width:560px){ .ptask{grid-template-columns:30px 1fr} .ptask .chip.late{grid-column:2} }
 /* quota */
 .quota{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
 .quota>div{padding:4px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -620,13 +641,13 @@ function applyDrillToc(){
   S.books.drill.ch=cur; sortCh("drill"); mark("books"); mark("pq"); return [add,upd,q];
 }
 const DEFAULT_BOOKS = {text:{title:"宅建士の教科書",edition:"",kind:"text",ch:textTocList()}, drill:{title:"宅建士の論点別過去問",edition:"",kind:"drill",ch:drillTocList()}};
-const S = { settings:{...DEFAULT_SETTINGS}, qs:{}, myq:{}, cards:{}, mycards:{}, mocks:{}, log:{}, books:JSON.parse(JSON.stringify(DEFAULT_BOOKS)), bidx:{}, redo:{}, blog:{}, pa:{}, pm:{}, pq:{}, cardov:{}, exams:{}, qov:{} };
+const S = { settings:{...DEFAULT_SETTINGS}, qs:{}, myq:{}, cards:{}, mycards:{}, mocks:{}, log:{}, books:JSON.parse(JSON.stringify(DEFAULT_BOOKS)), bidx:{}, redo:{}, blog:{}, pa:{}, pm:{}, pq:{}, cardov:{}, exams:{}, qov:{}, plan:{} };
 let backend="local", col=null;
 const dirty=new Set();
 const LS="takken-trainer-v2";
-const SINGLE={settings:"settings",qs:"s",myq:"q",cards:"c",mycards:"c",log:"d",books:"b",bidx:"i",redo:"r",pa:"p",pm:"m",pq:"q2",cardov:"o",exams:"e",qov:"v"};
+const SINGLE={settings:"settings",qs:"s",myq:"q",cards:"c",mycards:"c",log:"d",books:"b",bidx:"i",redo:"r",pa:"p",pm:"m",pq:"q2",cardov:"o",exams:"e",qov:"v",plan:"pl"};
 function blogDoc(date){ return "blog-"+date.slice(0,7); }
-function lsLoad(){ try{ const raw=localStorage.getItem(LS); if(raw){ const o=JSON.parse(raw); Object.assign(S,o); S.settings={...DEFAULT_SETTINGS,...(o.settings||{})}; if(!S.books||!S.books.text) S.books=JSON.parse(JSON.stringify(DEFAULT_BOOKS)); S.bidx=S.bidx||{}; S.redo=S.redo||{}; S.blog=S.blog||{}; S.pa=S.pa||{}; S.pm=S.pm||{}; S.pq=S.pq||{}; S.cardov=S.cardov||{}; S.exams=S.exams||{}; S.qov=S.qov||{}; migrateRedo(); } }catch(e){} }
+function lsLoad(){ try{ const raw=localStorage.getItem(LS); if(raw){ const o=JSON.parse(raw); Object.assign(S,o); S.settings={...DEFAULT_SETTINGS,...(o.settings||{})}; if(!S.books||!S.books.text) S.books=JSON.parse(JSON.stringify(DEFAULT_BOOKS)); S.bidx=S.bidx||{}; S.redo=S.redo||{}; S.blog=S.blog||{}; S.pa=S.pa||{}; S.pm=S.pm||{}; S.pq=S.pq||{}; S.cardov=S.cardov||{}; S.exams=S.exams||{}; S.qov=S.qov||{}; S.plan=S.plan||{}; migrateRedo(); } }catch(e){} }
 function lsSave(){ try{ localStorage.setItem(LS,JSON.stringify(S)); }catch(e){} }
 function bodyOf(id){
   if(id==="settings") return {...S.settings};
@@ -671,7 +692,7 @@ function applySnapshot(snap){
   if(typeof snap.docChanges==="function"){ try{ snap.docChanges().forEach(c=>{ if(c.type==="removed"&&!dirty.has(c.doc.id)&&!snap.docs.some(d=>d.id===c.doc.id)) removeDoc(c.doc.id); }); }catch(e){} }
   migrateRedo(); lsSave();
 }
-function allDocIds(){ return ["settings","qs","myq","cards","mycards","log","books","bidx","redo","pa","pm","pq","cardov","exams","qov",...Object.keys(S.mocks),...[...new Set(Object.values(S.blog).map(v=>blogDoc(v.d)))]]; }
+function allDocIds(){ return ["settings","qs","myq","cards","mycards","log","books","bidx","redo","pa","pm","pq","cardov","exams","qov","plan",...Object.keys(S.mocks),...[...new Set(Object.values(S.blog).map(v=>blogDoc(v.d)))]]; }
 let unsub=null;
 function attachCol(c){
   col=c;
@@ -854,6 +875,7 @@ function viewToday(){
     <div><span class="eyebrow">Progress</span><span class="v">${pct}<small>%</small></span><div class="ring" style="--p:${pct}"><i></i></div><small class="muted small">${firstPass}/${p.all.length}問</small></div>
   </section>
   ${(()=>{ const r=redoItems().reduce((a,x)=>a+x.ns.length,0); return r?`<div class="row" style="justify-content:center"><button class="btn small" data-gobooks="drill">論点別過去問の解き直し ${r}問 →</button></div>`:""; })()}
+  ${planTodayCard()}
   ${catPills("tcat",session.cat)}
   ${session.topic?`<div class="row" style="justify-content:center"><span class="chip">論点:${esc(session.topic)}</span><button class="btn ghost small" data-act="cleartopic">論点の絞り込みを外す</button></div>`:""}
   ${card}
@@ -1394,7 +1416,203 @@ function fillEndPages(list){
   // 次の章の開始ページから終了ページを推定
   for(let i=0;i<list.length;i++){ const a=list[i], b=list[i+1]; if(a.p1&&!a.p2&&b&&b.p1&&+b.p1>+a.p1) a.p2=String(+b.p1-1); }
 }
+/* ============ 勉強スケジュール ============ */
+// 暗記カードの周回: 1周目=作った日、2周目=翌日、3周目=3日後、4周目=1週間後、5周目=2週間後
+const PLAN_OFF=[0,1,3,7,14];
+const WD="日月火水木金土";
+function PL(){ if(!S.plan||typeof S.plan!=="object") S.plan={}; return S.plan; }
+function planDefaults(){ // 次の月曜から約3か月(新規学習9週+周回3週+予備1週)
+  const t=today(); const w=parse(t).getDay(); const start=addDays(t,w===1?0:(8-w)%7);
+  return {start,newEnd:addDays(start,62),end:addDays(start,90),rest:[0]};
+}
+function planCfg(){ const P=PL(), D=planDefaults(); return {start:P.start||D.start,newEnd:P.newEnd||D.newEnd,end:P.end||D.end,rest:Array.isArray(P.rest)?P.rest:D.rest}; }
+function planSecs(){
+  const out=[];
+  TEXT_TOC.forEach(([c,n,i,title,p1,p2])=>{
+    const nn=String(i).padStart(2,"0"), dc=DRILL_TOC[n-1], st=dc?dc[3]:[], s=st[i-1];
+    const qa=s?s[1]:0, qb=s?(i<st.length?st[i][1]-1:dc[2]):0;
+    const pg=p2?(+p2-+p1+1):14;
+    out.push({id:`tx${n}_${nn}`,c,n,i,lab:`第${n}章-${nn}`,sh:`${n}-${nn}`,title,p1,p2,dlab:`CHAPTER${n}`,qa,qb,w:pg+1.5*(qa?qb-qa+1:0),ex:/免除/.test(title)});
+  });
+  return S.settings.exempt?out.filter(x=>!x.ex):out;
+}
+function pd(id){ return ((PL().done||{})[id])||{}; }
+function pdW(id){ const P=PL(); P.done=P.done||{}; return P.done[id]=P.done[id]||{}; }
+// 「記録表」に付けた記録からも自動で済にする
+function textChFor(s){ const ch=chOf("text"); return ch.find(c=>c.id===s.id)||ch.find(c=>c.lab===s.lab); }
+function drillChFor(s){ const ch=chOf("drill"); return ch.find(c=>String(c.lab||"").replace(/\s/g,"").toUpperCase()===s.dlab)||ch.find(c=>c.id==="nch"+s.n); }
+function autoRead(s){ const c=textChFor(s); if(!c) return ""; const r=readsOf(c.id); return r.length?r[0][1].d:""; }
+function autoSolved(s){ const c=drillChFor(s); if(!c||!s.qa) return ""; let last="";
+  for(let k=s.qa;k<=s.qb;k++){ const a=attempts(c.id,String(k)); if(!a.length) return ""; const f=a.map(x=>x[0]).sort()[0]; if(f>last) last=f; }
+  return last; }
+function stepDate(s,k){ const d=pd(s.id); if(d[k]) return d[k]; if(k==="tr") return autoRead(s); if(k==="qs") return autoSolved(s); return ""; }
+function stepAuto(s,k){ return !pd(s.id)[k]&&!!stepDate(s,k); }
+function isRest(dt,rest){ return rest.includes(parse(dt).getDay()); }
+function nextStudy(dt,rest){ rest=rest||planCfg().rest; if(rest.length>=7) return dt; let x=dt; for(let i=0;i<7&&isRest(x,rest);i++) x=addDays(x,1); return x; }
+function studyDays(from,to,rest){ const D=[]; for(let x=from;x<=to&&D.length<800;x=addDays(x,1)) if(!isRest(x,rest)) D.push(x); return D; }
+function layoutSecs(secs,from,to,rest){ // 分量(ページ数・問題数)に応じて日を割り振る。問題集は教科書の次の勉強日
+  const res={}; if(!secs.length) return res;
+  const D=studyDays(from,to,rest); if(!D.length) D.push(nextStudy(from,rest));
+  const L=D.length, W=secs.reduce((a,s)=>a+s.w,0)||1; let cum=0;
+  secs.forEach(s=>{ const idx=Math.min(L-1,Math.floor(cum/W*Math.max(1,L-1))); cum+=s.w; res[s.id]={t:D[idx],q:D[Math.min(L-1,idx+1)]}; });
+  return res;
+}
+function makeSched(from){
+  const P=PL(), cfg=planCfg(), old=P.sched||{}, sched={}, rest=[];
+  planSecs().forEach(s=>{ const tr=stepDate(s,"tr"), qs=stepDate(s,"qs"), o=old[s.id];
+    if(tr){ const q=qs?((o&&o.q)||qs):((o&&o.q>=from)?o.q:nextStudy(from,cfg.rest)); sched[s.id]={t:(o&&o.t)||tr,q}; }
+    else rest.push(s); });
+  Object.assign(sched,layoutSecs(rest,from,cfg.newEnd,cfg.rest));
+  Object.assign(P,cfg); P.sched=sched; P.made=today();
+}
+function rounds(s,kd){ return (pd(s.id)[kd+"k"])||[]; }
+function nextReview(s,kd){
+  const base=stepDate(s,kd+"c"), r=rounds(s,kd);
+  if(!base||r.length>=5) return null;
+  let due=addDays(base,PLAN_OFF[r.length]); const last=r[r.length-1];
+  if(last&&due<=last) due=addDays(last,1);
+  return {n:r.length+1,due:r.length?nextStudy(due):due};
+}
+const STEP_L={tr:"教科書を読む",tc:"教科書の暗記カードを作る",qs:"問題を1問ずつ解く",qc:"問題の暗記カードを作る"};
+function planTasks(X){
+  const P=PL(); if(!P.sched) return [];
+  const out=[];
+  planSecs().forEach(s=>{ const sc=P.sched[s.id]; if(!sc) return;
+    [["tr",sc.t],["tc",sc.t],["qs",sc.q],["qc",sc.q]].forEach(([k,dt])=>{ if(!stepDate(s,k)&&dt<=X) out.push({s,k,l:STEP_L[k],dt,late:dt<X,kind:"new"}); });
+    ["t","q"].forEach(kd=>{ const nr=nextReview(s,kd); if(nr&&nr.due<=X&&!rounds(s,kd).includes(X)) out.push({s,k:kd+"k",l:`${kd==="t"?"教科書":"問題"}カード ${nr.n}周目`,dt:nr.due,late:nr.due<X,kind:"rev"}); });
+  });
+  out.sort((a,b)=>a.dt<b.dt?-1:a.dt>b.dt?1:0);
+  return out;
+}
+function planDoneOn(X){
+  const out=[];
+  planSecs().forEach(s=>{ const d=pd(s.id);
+    ["tr","tc","qs","qc"].forEach(k=>{ if(stepDate(s,k)===X) out.push({s,k,l:STEP_L[k],auto:stepAuto(s,k)}); });
+    ["t","q"].forEach(kd=>{ rounds(s,kd).forEach((x,i)=>{ if(x===X) out.push({s,k:kd+"k",l:`${kd==="t"?"教科書":"問題"}カード ${i+1}周目`}); }); });
+  });
+  return out;
+}
+function planDetail(s,k){
+  if(k[0]==="t") return s.p1?`p.${esc(s.p1)}${s.p2?"–"+esc(s.p2):"〜"}`:"";
+  return s.qa?`${esc(s.dlab.replace("CHAPTER","CH"))} No.${s.qa}–${s.qb}`:"";
+}
+function taskRow(t,done){
+  return `<div class="ptask ${done?"done":""} ${t.late&&!done?"late":""}">
+    <button class="pchk" data-pstep="${t.s.id}|${t.k}" ${done?'data-pundo="1"':""} ${t.auto?'disabled title="記録表の記録から自動で済になっています"':""} aria-label="${done?"取り消す":"済にする"}">${done?"✓":""}</button>
+    <div class="pt"><div class="small muted">${chip(t.s.c)} ${esc(t.s.lab)} ${esc(t.s.title)}</div><b>${esc(t.l)}</b> <span class="small muted">${planDetail(t.s,t.k)}</span></div>
+    ${t.late&&!done?`<span class="chip late">${md(t.dt).slice(5)}の予定</span>`:""}
+  </div>`;
+}
+function planTaskList(X,max){
+  const ts=planTasks(X), dn=planDoneOn(X);
+  let nw=ts.filter(t=>t.kind==="new"), rv=ts.filter(t=>t.kind==="rev"); const more=max?Math.max(0,nw.length+rv.length-max):0;
+  if(max){ nw=nw.slice(0,max); rv=rv.slice(0,Math.max(0,max-nw.length)); }
+  if(!ts.length&&!dn.length) return `<p class="small muted">${isRest(X,planCfg().rest)?"今日はお休みの日です。遅れがあれば取り戻しに使いましょう。":"今日の予定はありません。"}</p>`;
+  return `<div class="ptasks">
+    ${nw.length?`<div class="pgrp">新しく進める ${nw.length}</div>${nw.map(t=>taskRow(t,false)).join("")}`:""}
+    ${rv.length?`<div class="pgrp">暗記カードの周回 ${rv.length}</div>${rv.map(t=>taskRow(t,false)).join("")}`:""}
+    ${more?`<p class="small muted" style="margin:0">ほかに${more}件あります。「スケジュール全体を見る」から確認できます。</p>`:""}
+    ${dn.length?`<div class="pgrp">今日済んだこと ${dn.length}</div>${dn.map(t=>taskRow(t,true)).join("")}`:""}
+    ${!ts.length?`<p class="small" style="margin:0;color:var(--leaf)">今日の分はすべて済みました。</p>`:""}
+  </div>`;
+}
+function planTodayCard(){
+  if(!PL().sched) return "";
+  return `<section class="sheet stack">
+    <div class="row between"><div><span class="eyebrow">Study plan</span><h2>今日の勉強スケジュール</h2></div><button class="btn small" data-goplan="1">スケジュール全体を見る</button></div>
+    ${planTaskList(today(),6)}
+  </section>`;
+}
+function planSeg(){ return `<div class="row" style="justify-content:center"><div class="seg" role="group">${BOOK_KEYS.map(kk=>`<button data-bbook="${kk}" aria-pressed="${bk.book===kk}">${esc(S.books[kk].title)}</button>`).join("")}<button data-bbook="plan" aria-pressed="${bk.book==="plan"}">スケジュール</button></div></div>`; }
+function planSettings(has){
+  const c=planCfg();
+  return `<div class="form">
+      <label class="f">開始日<input type="date" id="pStart" value="${esc(c.start)}"></label>
+      <label class="f">新しいSectionを終える日<input type="date" id="pNewEnd" value="${esc(c.newEnd)}"></label>
+      <label class="f">全体の終了日(5周まで終える日)<input type="date" id="pEnd" value="${esc(c.end)}"></label>
+    </div>
+    <div class="row small" style="gap:10px"><span class="muted">お休みの曜日(新しいSectionを入れない日)</span>${[1,2,3,4,5,6,0].map(w=>`<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-prest="${w}" ${c.rest.includes(w)?"checked":""}>${WD[w]}</label>`).join("")}</div>
+    <p class="small muted" style="margin:0">${S.settings.exempt?"設定で「5問免除」がオンのため、免除科目の3 Sectionは入れていません。":"免除科目(登録講習修了者)も入っています。5問免除の人は「設定」でオンにすると外れます。"}${has?" 日付や曜日を変えたら「組み直す」を押してください。":""}</p>`;
+}
+function viewPlan(){
+  const P=PL(), t=today(), secs=planSecs(), N=secs.length;
+  if(!P.sched){
+    const c=planCfg(), L=studyDays(c.start,c.newEnd,c.rest).length;
+    return `${head("Study plan","勉強スケジュール","教科書と問題集をSectionごとに進める計画です")}
+    ${planSeg()}
+    <section class="sheet stack">
+      <div><span class="eyebrow">Setup</span><h2>スケジュールを作る</h2></div>
+      <p class="small" style="margin:0">教科書「${esc(S.books.text.title)}」と問題集「${esc(S.books.drill.title)}」の全${N} Sectionを、開始日から「新しいSectionを終える日」までの勉強日(${L}日)に、ページ数・問題数に合わせて割り振ります。</p>
+      <ol class="small" style="margin:0;padding-left:1.4em;line-height:1.9">
+        <li>教科書のSectionを読む → そのSectionの暗記カードを作る</li>
+        <li>次の勉強日に、同じSectionの問題を1問ずつ解く → 問題の暗記カードを作る</li>
+        <li>暗記カードは作った日・翌日・3日後・1週間後・2週間後の5回まわす(教科書・問題それぞれ)</li>
+      </ol>
+      ${planSettings(false)}
+      <div><button class="btn primary" data-act="plancreate">この内容でスケジュールを作る</button></div>
+    </section>`;
+  }
+  const c=planCfg();
+  const cnt=k=>secs.filter(s=>stepDate(s,k)).length;
+  const r5=kd=>secs.filter(s=>rounds(s,kd).length>=5).length;
+  const planned=secs.filter(s=>P.sched[s.id]&&P.sched[s.id].t<=t).length, read=cnt("tr");
+  const gap=read-planned;
+  const pace=!planned&&!read?`開始日は${fmtJ(c.start)}です。`:gap<0?`予定より<b style="color:var(--sakura-deep)">${-gap} Section 遅れています</b>。日曜日や予備週で取り戻すか、「残りを今日から組み直す」で予定を引き直せます。`:gap>0?`予定より <b style="color:var(--leaf)">${gap} Section 先に進んでいます</b>。`:`予定どおり進んでいます。`;
+  const missing=secs.filter(s=>!P.sched[s.id]).length;
+  // 週ごとの予定
+  const weeks=[]; for(let a=c.start;a<=c.end&&weeks.length<60;a=addDays(a,7)) weeks.push([a,addDays(a,6)]);
+  const sl=list=>list.length?`<span title="${esc(list.map(s=>s.lab+" "+s.title).join("\n"))}">${esc(list[0].sh)}${list.length>1?"〜"+esc(list[list.length-1].sh):""}</span> <span class="muted">(${list.length})</span>`:`<span class="muted">—</span>`;
+  const wrows=weeks.map(([a,b],i)=>{
+    const tx=secs.filter(s=>P.sched[s.id]&&P.sched[s.id].t>=a&&P.sched[s.id].t<=b), dq=secs.filter(s=>P.sched[s.id]&&P.sched[s.id].q>=a&&P.sched[s.id].q<=b);
+    const ph=a<=c.newEnd?"新規学習":a>addDays(c.end,-7)?"予備・総仕上げ":"周回完成";
+    const dn=tx.filter(s=>stepDate(s,"tr")).length+dq.filter(s=>stepDate(s,"qs")).length, all=tx.length+dq.length;
+    return `<tr class="${a<=t&&t<=b?"wkcur":""}"><th class="stick">${i+1}</th><td class="tl">${md(a).slice(5)}〜${md(b).slice(5)}</td><td class="tl">${ph}</td><td class="tl">${sl(tx)}</td><td class="tl">${sl(dq)}</td><td>${all?`${dn}/${all}`:"—"}</td></tr>`;
+  }).join("");
+  // Sectionごとの表
+  const cell=(s,k,dt)=>{ const v=stepDate(s,k), au=stepAuto(s,k), over=!v&&dt&&dt<t;
+    return `<td><button class="ptg ${v?"on":""} ${over?"over":""}" data-ptog="${s.id}|${k}" ${au?'title="記録表の記録から自動で済"':""}>${v?`<b>✓</b><small>${md(v).slice(5)}${au?" 記録":""}</small>`:`<small>${dt?md(dt).slice(5):"—"}</small>`}</button></td>`; };
+  const rcell=(s,kd)=>{ const r=rounds(s,kd), nr=nextReview(s,kd);
+    return `<td><div class="prd"><button data-pround="${s.id}|${kd}|-" aria-label="1周取り消す" ${r.length?"":"disabled"}>−</button><span class="dots" title="${esc(r.map((x,i)=>`${i+1}周目 ${md(x)}`).join("\n"))}">${"●".repeat(r.length)}${"○".repeat(5-r.length)}</span><button data-pround="${s.id}|${kd}|+" aria-label="1周済にする" ${r.length>=5?"disabled":""}>＋</button></div>${nr&&r.length?`<small class="${nr.due<t?"lt":"muted"}">次 ${md(nr.due).slice(5)}</small>`:""}</td>`; };
+  let lastCat="";
+  const srows=secs.map(s=>{ const sc=P.sched[s.id]||{};
+    const band=s.c!==lastCat?`<tr class="grp"><td colspan="8"><div class="grpin">${chip(s.c)}</div></td></tr>`:""; lastCat=s.c;
+    const cur=(sc.t===t||sc.q===t)?"cur":"";
+    return `${band}<tr class="${cur}"><th class="stick chcell"><span class="lab">${esc(s.lab)}</span><span class="tt">${esc(s.title)}</span></th>
+      ${cell(s,"tr",sc.t)}${cell(s,"tc",sc.t)}${rcell(s,"t")}
+      <td class="small">${planDetail(s,"q")||"—"}</td>${cell(s,"qs",sc.q)}${cell(s,"qc",sc.q)}${rcell(s,"q")}</tr>`;
+  }).join("");
+  return `${head("Study plan","勉強スケジュール",`${md(c.start)} 〜 ${md(c.end)} ・ 全${N} Section`)}
+  ${planSeg()}
+  <section class="sheet stack">
+    <div class="row between"><div><span class="eyebrow">Today</span><h2>今日やること</h2></div><span class="small muted">${fmtJ(t)}(${WD[parse(t).getDay()]})</span></div>
+    ${planTaskList(t)}
+  </section>
+  <section class="sheet stack">
+    <div><span class="eyebrow">Progress</span><h2>全体の進み具合</h2></div>
+    ${kpis([["教科書 読んだ",read,N,`${read}/${N} Section`],["問題集 解いた",cnt("qs"),N,`${cnt("qs")}/${N} Section`],["教科書カード 5周",r5("t"),N,`${r5("t")}/${N} Section`],["問題カード 5周",r5("q"),N,`${r5("q")}/${N} Section`]])}
+    <p class="small" style="margin:0">${pace}</p>
+    ${missing?`<p class="small" style="margin:0;color:var(--sakura-deep)">予定日が入っていないSectionが${missing}あります。下の「組み直す」を押してください。</p>`:""}
+  </section>
+  <section class="sheet stack" style="padding-inline:14px">
+    <div><span class="eyebrow">Weekly</span><h2>週ごとの予定</h2></div>
+    <div class="sheetwrap"><table class="grid"><thead><tr><th class="stick">週</th><th>期間</th><th>フェーズ</th><th>教科書</th><th>問題集</th><th>済</th></tr></thead><tbody>${wrows}</tbody></table></div>
+    <p class="small muted" style="margin:0">「1-03」は第1章-03のことです。Section名は数字にカーソルを合わせると出ます。周回完成期は、カードの4・5周目と、よく間違えるカードの見直しに使います。</p>
+  </section>
+  <section class="sheet stack" style="padding-inline:14px">
+    <div><span class="eyebrow">Sections</span><h2>Sectionごとの記録</h2></div>
+    <div class="sheetwrap"><table class="grid"><thead><tr><th class="stick">Section</th><th class="incol">教科書<br>読む</th><th class="incol">教科書<br>カード作成</th><th class="incol">教科書カード<br>周回(5周)</th><th>問題の範囲</th><th>問題を<br>解く</th><th>問題<br>カード作成</th><th>問題カード<br>周回(5周)</th></tr></thead><tbody>${srows}</tbody></table></div>
+    <p class="small muted" style="margin:0">マスを押すと今日の日付で「済」になり、もう一度押すと取り消せます。日付だけのマスは予定日で、過ぎているものは色が付きます。周回は「＋」で1周済、「−」で取り消し。教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録があると、自動で済になります。</p>
+  </section>
+  <section class="sheet stack">
+    <div><span class="eyebrow">Settings</span><h2>期間と組み直し</h2></div>
+    ${planSettings(true)}
+    <div class="row"><button class="btn primary small" data-act="planrebuild">残りを今日から組み直す</button>
+    <button class="btn small danger" data-act="plandel">${bk.planDel?"本当に削除する(記録も消えます)":"スケジュールを削除"}</button>${bk.planDel?`<button class="btn ghost small" data-act="plandelno">やめる</button>`:""}</div>
+    <p class="small muted" style="margin:0">組み直すと、まだ読んでいないSectionを今日から「新しいSectionを終える日」までに引き直します。済んだ記録はそのまま残ります。</p>
+  </section>`;
+}
 function viewBooks(){
+  if(bk.book==="plan") return viewPlan();
   const k=bk.book, B=S.books[k], ch=chOf(k);
   const t=today();
   const total=Object.values(S.blog).filter(v=>v.book===k);
@@ -1417,7 +1635,7 @@ function viewBooks(){
   }
   const redoN=k==="drill"?redoItems().reduce((a,x)=>a+x.ns.length,0):0;
   return `${head("Books","教材の記録","全体の一覧から、そのまま入力できます")}
-  <div class="row" style="justify-content:center"><div class="seg" role="group">${BOOK_KEYS.map(kk=>`<button data-bbook="${kk}" aria-pressed="${k===kk}">${esc(S.books[kk].title)}</button>`).join("")}</div></div>
+  ${planSeg()}
   ${ch.length?progressPanel(k):(k==="text"&&chOf("drill").some(c=>(c.secs||[]).length)?`<section class="sheet stack"><h2>目次がまだありません</h2><p class="small">論点別過去問と同じ章立て(第1章-01 宅建業法の基本 など全${chOf("drill").reduce((a,c)=>a+(c.secs||[]).length,0)}項目)で、教科書の一覧を作れます。ページはあとから表に入力できます。</p><div><button class="btn primary" data-act="textfromdrill">同じ章立てで一覧を作る</button></div></section>`:"")}
 
   <section class="sheet stack ${bk.fs?"fs":""}" style="padding-inline:14px">
@@ -2040,6 +2258,17 @@ document.addEventListener("click",e=>{
     mark("pa"); mark("pq"); toast(`${all.size}問を記録しました`); render(); return; }
   // 教材
   if(d.gobooks){ tab="books"; bk.book=d.gobooks; bk.redoOnly=true; render(); window.scrollTo(0,0); return; }
+  if(d.goplan){ tab="books"; bk.book="plan"; render(); window.scrollTo(0,0); return; }
+  if(d.act==="plancreate"){ const c=planCfg(); if(c.newEnd<c.start||c.end<c.newEnd){ toast("日付の順番を確認してください"); return; } makeSched(c.start); mark("plan"); toast("スケジュールを作りました"); render(); return; }
+  if(d.act==="planrebuild"){ const c=planCfg(); const from=c.start>today()?c.start:today(); if(c.newEnd<from){ toast("「新しいSectionを終える日」を今日より後にしてください"); return; } makeSched(from); mark("plan"); toast("残りのSectionを組み直しました"); render(); return; }
+  if(d.act==="plandel"){ if(!bk.planDel){ bk.planDel=true; render(); return; } S.plan={}; bk.planDel=false; mark("plan"); toast("スケジュールを削除しました"); render(); return; }
+  if(d.act==="plandelno"){ bk.planDel=false; render(); return; }
+  if(d.pstep||d.ptog){ const [id,k]=(d.pstep||d.ptog).split("|"); const s=planSecs().find(x=>x.id===id); if(!s) return; const t0=today();
+    if(k==="tk"||k==="qk"){ const x=pdW(id); x[k]=x[k]||[]; if(d.pundo){ const i=x[k].lastIndexOf(t0); if(i>=0) x[k].splice(i,1); } else if(x[k].length<5) x[k].push(t0); }
+    else if(stepAuto(s,k)){ toast("記録表の記録から自動で済になっています"); return; }
+    else { const x=pdW(id); const on=d.pstep?!!d.pundo:!!x[k]; if(on) delete x[k]; else x[k]=t0; }
+    mark("plan"); render(); return; }
+  if(d.pround){ const [id,kd,op]=d.pround.split("|"); const x=pdW(id), k=kd+"k"; x[k]=x[k]||[]; if(op==="+"){ if(x[k].length<5) x[k].push(today()); } else x[k].pop(); mark("plan"); render(); return; }
   if(d.bbook){ bk.book=d.bbook; bk.edit=null; bk.open=null; bk.preview=null; bk.showImport=false; bk.logCh=""; render(); return; }
   if(d.bopen){ const opening=bk.open!==d.bopen||b.closest(".redo"); bk.open=opening?d.bopen:null; render(); if(opening){ const el=document.getElementById("detail-"+d.bopen); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); } return; }
   if(d.pen){ bk.pen=d.pen; render(); return; }
@@ -2205,6 +2434,8 @@ document.addEventListener("keydown",e=>{
  if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.reveal!==undefined){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("change",e=>{
   const t=e.target, s=S.settings;
+  if(t.id==="pStart"||t.id==="pNewEnd"||t.id==="pEnd"){ const P=PL(); Object.assign(P,planCfg()); if(t.value) P[{pStart:"start",pNewEnd:"newEnd",pEnd:"end"}[t.id]]=t.value; mark("plan"); render(); return; }
+  if(t.dataset.prest!==undefined){ const P=PL(); Object.assign(P,planCfg()); P.rest=[...document.querySelectorAll("[data-prest]")].filter(x=>x.checked).map(x=>+x.dataset.prest); mark("plan"); render(); return; }
   if(t.dataset.quiz){ fc.quiz[t.dataset.quiz]=t.value; return; }
   if(t.dataset.aipick!==undefined){ lib.ai.list[+t.dataset.aipick].pick=t.checked; return; }
   if(t.dataset.capick!==undefined){ fc.ai.list[+t.dataset.capick].pick=t.checked; return; }
