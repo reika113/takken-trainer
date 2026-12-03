@@ -1438,12 +1438,12 @@ function planSecs(){
 }
 function pd(id){ return ((PL().done||{})[id])||{}; }
 function pdW(id){ const P=PL(); P.done=P.done||{}; return P.done[id]=P.done[id]||{}; }
-// 「記録表」に付けた記録からも自動で済にする
+// 「記録表」に付けた記録のうち、スケジュールの開始日以降のものだけで自動で済にする(それより前の記録は数えない)
 function textChFor(s){ const ch=chOf("text"); return ch.find(c=>c.id===s.id)||ch.find(c=>c.lab===s.lab); }
 function drillChFor(s){ const ch=chOf("drill"); return ch.find(c=>String(c.lab||"").replace(/\s/g,"").toUpperCase()===s.dlab)||ch.find(c=>c.id==="nch"+s.n); }
-function autoRead(s){ const c=textChFor(s); if(!c) return ""; const r=readsOf(c.id); return r.length?r[0][1].d:""; }
-function autoSolved(s){ const c=drillChFor(s); if(!c||!s.qa) return ""; let last="";
-  for(let k=s.qa;k<=s.qb;k++){ const a=attempts(c.id,String(k)); if(!a.length) return ""; const f=a.map(x=>x[0]).sort()[0]; if(f>last) last=f; }
+function autoRead(s){ const c=textChFor(s); if(!c) return ""; const st=planCfg().start; const r=readsOf(c.id).filter(x=>x[1].d>=st); return r.length?r[0][1].d:""; }
+function autoSolved(s){ const c=drillChFor(s); if(!c||!s.qa) return ""; let last=""; const st=planCfg().start;
+  for(let k=s.qa;k<=s.qb;k++){ const a=attempts(c.id,String(k)).filter(x=>x[0]>=st); if(!a.length) return ""; const f=a.map(x=>x[0]).sort()[0]; if(f>last) last=f; }
   return last; }
 function stepDate(s,k){ const d=pd(s.id); if(d[k]) return d[k]; if(k==="tr") return autoRead(s); if(k==="qs") return autoSolved(s); return ""; }
 function stepAuto(s,k){ return !pd(s.id)[k]&&!!stepDate(s,k); }
@@ -1601,7 +1601,7 @@ function viewPlan(){
   <section class="sheet stack" style="padding-inline:14px">
     <div><span class="eyebrow">Sections</span><h2>Sectionごとの記録</h2></div>
     <div class="sheetwrap"><table class="grid"><thead><tr><th class="stick">Section</th><th class="incol">教科書<br>読む</th><th class="incol">教科書<br>カード作成</th><th class="incol">教科書カード<br>周回(5周)</th><th>問題の範囲</th><th>問題を<br>解く</th><th>問題<br>カード作成</th><th>問題カード<br>周回(5周)</th></tr></thead><tbody>${srows}</tbody></table></div>
-    <p class="small muted" style="margin:0">マスを押すと今日の日付で「済」になり、もう一度押すと取り消せます。日付だけのマスは予定日で、過ぎているものは色が付きます。周回は「＋」で1周済、「−」で取り消し。教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録があると、自動で済になります。</p>
+    <p class="small muted" style="margin:0">マスを押すと今日の日付で「済」になり、もう一度押すと取り消せます。日付だけのマスは予定日で、過ぎているものは色が付きます。周回は「＋」で1周済、「−」で取り消し。開始日以降に、教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録を付けると、自動で済になります(開始日より前の記録は数えません)。</p>
   </section>
   <section class="sheet stack">
     <div><span class="eyebrow">Settings</span><h2>期間と組み直し</h2></div>
