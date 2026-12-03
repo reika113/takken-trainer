@@ -1489,6 +1489,14 @@ function nextReview(s,kd){
   if(last&&due<=last) due=addDays(last,1);
   return {n:r.length+1,due:r.length?nextStudy(due):due};
 }
+// 問題を解く: 1周目は予定日、2周目以降は1周目から 翌日・3日後・1週間後・2週間後(忘却曲線)
+function nextSolve(s){
+  const r=solveRounds(s).map(x=>x.d);
+  if(!r.length||r.length>=5) return null;
+  let due=addDays(r[0],PLAN_OFF[r.length]); const last=r[r.length-1];
+  if(due<=last) due=addDays(last,1);
+  return {n:r.length+1,due:nextStudy(due)};
+}
 const STEP_L={tr:"教科書を読む",tc:"教科書の暗記カードを作る",qs:"問題を1問ずつ解く",qc:"問題の暗記カードを作る"};
 function planTasks(X){
   const P=PL(); if(!P.sched) return [];
@@ -1496,6 +1504,7 @@ function planTasks(X){
   planSecs().forEach(s=>{ const sc=P.sched[s.id]; if(!sc) return;
     [["tr",sc.t],["tc",sc.t],["qs",sc.q],["qc",sc.q]].forEach(([k,dt])=>{ if(!stepDate(s,k)&&dt<=X) out.push({s,k,l:STEP_L[k],dt,late:dt<X,kind:"new"}); });
     ["t","q"].forEach(kd=>{ const nr=nextReview(s,kd); if(nr&&nr.due<=X&&!rounds(s,kd).includes(X)) out.push({s,k:kd+"k",l:`${kd==="t"?"教科書":"問題"}カード ${nr.n}周目`,dt:nr.due,late:nr.due<X,kind:"rev"}); });
+    { const ns=nextSolve(s); if(ns&&ns.due<=X&&!solveRounds(s).some(r=>r.d===X)) out.push({s,k:"qs",l:`問題を解く ${ns.n}周目`,dt:ns.due,late:ns.due<X,kind:"rev"}); }
   });
   out.sort((a,b)=>a.dt<b.dt?-1:a.dt>b.dt?1:0);
   return out;
@@ -1527,7 +1536,7 @@ function planTaskList(X,max){
   if(!ts.length&&!dn.length) return `<p class="small muted">${isRest(X,planCfg().rest)?"今日はお休みの日です。遅れがあれば取り戻しに使いましょう。":"今日の予定はありません。"}</p>`;
   return `<div class="ptasks">
     ${nw.length?`<div class="pgrp">新しく進める ${nw.length}</div>${nw.map(t=>taskRow(t,false)).join("")}`:""}
-    ${rv.length?`<div class="pgrp">暗記カードの周回 ${rv.length}</div>${rv.map(t=>taskRow(t,false)).join("")}`:""}
+    ${rv.length?`<div class="pgrp">周回(暗記カード・問題の解き直し) ${rv.length}</div>${rv.map(t=>taskRow(t,false)).join("")}`:""}
     ${more?`<p class="small muted" style="margin:0">ほかに${more}件あります。「スケジュール全体を見る」から確認できます。</p>`:""}
     ${dn.length?`<div class="pgrp">今日済んだこと ${dn.length}</div>${dn.map(t=>taskRow(t,true)).join("")}`:""}
     ${!ts.length?`<p class="small" style="margin:0;color:var(--leaf)">今日の分はすべて済みました。</p>`:""}
@@ -1566,6 +1575,7 @@ function viewPlanInner(){
         <li>教科書のSectionを読む → そのSectionの暗記カードを作る</li>
         <li>次の勉強日に、同じSectionの問題を1問ずつ解く → 問題の暗記カードを作る</li>
         <li>暗記カードは作った日・翌日・3日後・1週間後・2週間後の5回まわす(教科書・問題それぞれ)</li>
+        <li>問題も、1周目の翌日・3日後・1週間後・2週間後に解き直して5周する</li>
       </ol>
       ${planSettings(false)}
       <div><button class="btn primary" data-act="plancreate">この内容でスケジュールを作る</button></div>
@@ -1600,13 +1610,15 @@ function viewPlanInner(){
       return `<td class="rc ${cls}"><span class="ptg"><small>${pl?md(pl).slice(5):""}</small></span></td>`; }).join(""); };
   const cardPlans=(s,kd,sc)=>{ const n=rounds(s,kd).length, base=stepDate(s,kd+"c")||(kd==="t"?sc.t:sc.q), nr=nextReview(s,kd);
     return Array.from({length:5},(_,j)=>j<n?"":(j===n&&nr)?nr.due:(base?addDays(base,PLAN_OFF[j]):"")); };
+  const solvePlans=(s,sc)=>{ const L=solveRounds(s), n=L.length, base=n?L[0].d:sc.q, ns=nextSolve(s);
+    return Array.from({length:5},(_,j)=>j<n?"":(j===n&&ns)?ns.due:(base?addDays(base,PLAN_OFF[j]):"")); };
   let lastCat="";
   const srows=secs.map(s=>{ const sc=P.sched[s.id]||{};
     const band=s.c!==lastCat?`<tr class="grp"><td colspan="20"><div class="grpin">${chip(s.c)}</div></td></tr>`:""; lastCat=s.c;
     const cur=(sc.t===t||sc.q===t)?"cur":"";
     return `${band}<tr class="${cur}"><th class="stick chcell"><span class="lab">${esc(s.lab)}</span><span class="tt">${esc(s.title)}</span></th>
       ${one(s,"tr",sc.t)}${one(s,"tc",sc.t)}${many(s,"tk",cardPlans(s,"t",sc),"incol")}
-      <td class="small" style="padding:0 6px">${planDetail(s,"q")||"—"}</td>${many(s,"qs",[sc.q],"")}${one(s,"qc",sc.q)}${many(s,"qk",cardPlans(s,"q",sc),"incol2")}</tr>`;
+      <td class="small" style="padding:0 6px">${planDetail(s,"q")||"—"}</td>${many(s,"qs",solvePlans(s,sc),"")}${one(s,"qc",sc.q)}${many(s,"qk",cardPlans(s,"q",sc),"incol2")}</tr>`;
   }).join("");
   const edit=(()=>{ if(!ps) return ""; const s=secs.find(x=>x.id===ps.id); if(!s) return "";
     let r; if(LISTK.includes(ps.key)) r=listOf(s,ps.key)[ps.i]; else { const v=stepDate(s,ps.key); r=v?{d:v,auto:stepAuto(s,ps.key)}:null; }
@@ -1638,7 +1650,7 @@ function viewPlanInner(){
     <div class="toolbar"><label class="f" style="width:auto">入力する日付<input type="date" id="pDate" value="${esc(pdt)}" style="width:auto"></label>${pdt!==t?`<button class="btn ghost small" data-act="pdatetoday">今日に戻す</button>`:""}</div>
     ${edit}
     <div class="sheetwrap"><table class="grid ptable"><thead><tr><th class="stick">Section</th><th class="incol">教科書<br>読む</th><th class="incol">教科書<br>カード作成</th>${[1,2,3,4,5].map(i=>`<th class="incol">教科書カード<br>${i}周目</th>`).join("")}<th>問題の範囲</th>${[1,2,3,4,5].map(i=>`<th>問題を解く<br>${i}周目</th>`).join("")}<th>問題<br>カード作成</th>${[1,2,3,4,5].map(i=>`<th class="incol2">問題カード<br>${i}周目</th>`).join("")}</tr></thead><tbody>${srows}</tbody></table></div>
-    <p class="small muted" style="margin:0">「+」を押すと、上の「入力する日付」で記録します(ふだんは今日)。記録したマスを押すと、日付を直したり削除したりできます。「+」の下の小さい日付は予定日で、過ぎているものは色が付きます。暗記カードの予定は、作った日・翌日・3日後・1週間後・2週間後です。開始日以降に教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録を付けると、自動で入ります(問題は全部をn回解くとn周目)。</p>
+    <p class="small muted" style="margin:0">「+」を押すと、上の「入力する日付」で記録します(ふだんは今日)。記録したマスを押すと、日付を直したり削除したりできます。「+」の下の小さい日付は予定日で、過ぎているものは色が付きます。暗記カードの予定は作った日・翌日・3日後・1週間後・2週間後、問題を解く2〜5周目の予定は1周目の翌日・3日後・1週間後・2週間後です(忘却曲線に合わせた間隔)。開始日以降に教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録を付けると、自動で入ります(問題は全部をn回解くとn周目)。</p>
   </section>
   <section class="sheet stack">
     <div><span class="eyebrow">Settings</span><h2>期間と組み直し</h2></div>
