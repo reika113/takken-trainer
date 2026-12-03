@@ -300,6 +300,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--m
 .prd button{border:1px solid var(--line);background:var(--sheet);border-radius:8px;width:26px;height:26px;line-height:1;padding:0;font-size:.9rem}
 .prd button:disabled{opacity:.35}
 .dots{letter-spacing:1px;color:var(--sakura-deep);font-size:.8rem}
+.ptg.add span{font-size:1.05rem;color:var(--sakura-deep);line-height:1}
+.ptg.on{background:var(--leaf-soft)} .rc .ptg.on b{font-size:.78rem;color:var(--ink);font-family:var(--label);font-weight:500}
+span.ptg{min-height:40px}
+.grid.ptable td.rc{min-width:52px}
+.grid .incol2{background:color-mix(in srgb,var(--leaf-soft) 55%,var(--sheet))} .grid thead .incol2{background:var(--leaf-soft)}
+.peditor{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end;padding:10px 14px;border:1px solid var(--sakura);border-radius:12px;background:var(--sakura-soft)}
 td small.lt{color:var(--sakura-deep);font-size:.66rem} td small.muted{font-size:.66rem}
 .grid tr.cur th.stick{box-shadow:inset 3px 0 0 var(--sakura-deep)}
 .grid tr.wkcur td,.grid tr.wkcur th{background:var(--sakura-soft)}
@@ -1442,11 +1448,21 @@ function pdW(id){ const P=PL(); P.done=P.done||{}; return P.done[id]=P.done[id]|
 function textChFor(s){ const ch=chOf("text"); return ch.find(c=>c.id===s.id)||ch.find(c=>c.lab===s.lab); }
 function drillChFor(s){ const ch=chOf("drill"); return ch.find(c=>String(c.lab||"").replace(/\s/g,"").toUpperCase()===s.dlab)||ch.find(c=>c.id==="nch"+s.n); }
 function autoRead(s){ const c=textChFor(s); if(!c) return ""; const st=planCfg().start; const r=readsOf(c.id).filter(x=>x[1].d>=st); return r.length?r[0][1].d:""; }
-function autoSolved(s){ const c=drillChFor(s); if(!c||!s.qa) return ""; let last=""; const st=planCfg().start;
-  for(let k=s.qa;k<=s.qb;k++){ const a=attempts(c.id,String(k)).filter(x=>x[0]>=st); if(!a.length) return ""; const f=a.map(x=>x[0]).sort()[0]; if(f>last) last=f; }
-  return last; }
-function stepDate(s,k){ const d=pd(s.id); if(d[k]) return d[k]; if(k==="tr") return autoRead(s); if(k==="qs") return autoSolved(s); return ""; }
-function stepAuto(s,k){ return !pd(s.id)[k]&&!!stepDate(s,k); }
+let PC=null; // 描画中だけ使う計算結果の置き場
+function memo(key,fn){ if(!PC) return fn(); return key in PC?PC[key]:(PC[key]=fn()); }
+// 問題集: そのSectionの問題を全部 n回目まで解いた日 = n周目(開始日以降の記録のみ)
+function autoSolvedRounds(s){ return memo("as"+s.id,()=>{ const c=drillChFor(s); if(!c||!s.qa) return []; const st=planCfg().start, out=[];
+  for(let r=0;r<5;r++){ let last=""; for(let k=s.qa;k<=s.qb;k++){ const a=attempts(c.id,String(k)).map(x=>x[0]).filter(x=>x>=st).sort(); if(a.length<=r) return out; if(a[r]>last) last=a[r]; } out.push(last); }
+  return out; }); }
+function solveManual(s){ const d=pd(s.id); return d.qsl?d.qsl.slice():(d.qs?[d.qs]:[]); }
+function solveRounds(s){ const m=solveManual(s), a=autoSolvedRounds(s), out=[]; for(let i=0;i<5;i++){ const v=m[i]||a[i]; if(!v) break; out.push({d:v,auto:!m[i]}); } return out; }
+function stepDate(s,k){ if(k==="qs"){ const r=solveRounds(s); return r.length?r[0].d:""; } const d=pd(s.id); if(d[k]) return d[k]; if(k==="tr") return memo("ar"+s.id,()=>autoRead(s)); return ""; }
+function stepAuto(s,k){ if(k==="qs"){ const r=solveRounds(s); return !!(r.length&&r[0].auto); } return !pd(s.id)[k]&&!!stepDate(s,k); }
+const LISTK=["tk","qk","qs"];
+function curList(s,key){ return key==="qs"?solveRounds(s).map(r=>r.d):((pd(s.id)[key])||[]).slice(); }
+function listOf(s,key){ return key==="qs"?solveRounds(s):curList(s,key).map(d=>({d,auto:false})); }
+function setList(s,key,arr){ const x=pdW(s.id); arr=arr.filter(Boolean).sort().slice(0,5); if(key==="qs"){ x.qsl=arr; delete x.qs; } else x[key]=arr; }
+const KEYL={tr:"教科書を読む",tc:"教科書カード作成",tk:"教科書カード",qs:"問題を解く",qc:"問題カード作成",qk:"問題カード"};
 function isRest(dt,rest){ return rest.includes(parse(dt).getDay()); }
 function nextStudy(dt,rest){ rest=rest||planCfg().rest; if(rest.length>=7) return dt; let x=dt; for(let i=0;i<7&&isRest(x,rest);i++) x=addDays(x,1); return x; }
 function studyDays(from,to,rest){ const D=[]; for(let x=from;x<=to&&D.length<800;x=addDays(x,1)) if(!isRest(x,rest)) D.push(x); return D; }
@@ -1487,7 +1503,8 @@ function planTasks(X){
 function planDoneOn(X){
   const out=[];
   planSecs().forEach(s=>{ const d=pd(s.id);
-    ["tr","tc","qs","qc"].forEach(k=>{ if(stepDate(s,k)===X) out.push({s,k,l:STEP_L[k],auto:stepAuto(s,k)}); });
+    ["tr","tc","qc"].forEach(k=>{ if(stepDate(s,k)===X) out.push({s,k,l:STEP_L[k],auto:stepAuto(s,k)}); });
+    solveRounds(s).forEach((r,i)=>{ if(r.d===X) out.push({s,k:"qs",l:i?`問題を解く ${i+1}周目`:STEP_L.qs,auto:r.auto}); });
     ["t","q"].forEach(kd=>{ rounds(s,kd).forEach((x,i)=>{ if(x===X) out.push({s,k:kd+"k",l:`${kd==="t"?"教科書":"問題"}カード ${i+1}周目`}); }); });
   });
   return out;
@@ -1516,7 +1533,8 @@ function planTaskList(X,max){
     ${!ts.length?`<p class="small" style="margin:0;color:var(--leaf)">今日の分はすべて済みました。</p>`:""}
   </div>`;
 }
-function planTodayCard(){
+function planTodayCard(){ PC={}; try{ return planTodayCardInner(); } finally{ PC=null; } }
+function planTodayCardInner(){
   if(!PL().sched) return "";
   return `<section class="sheet stack">
     <div class="row between"><div><span class="eyebrow">Study plan</span><h2>今日の勉強スケジュール</h2></div><button class="btn small" data-goplan="1">スケジュール全体を見る</button></div>
@@ -1534,7 +1552,8 @@ function planSettings(has){
     <div class="row small" style="gap:10px"><span class="muted">お休みの曜日(新しいSectionを入れない日)</span>${[1,2,3,4,5,6,0].map(w=>`<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-prest="${w}" ${c.rest.includes(w)?"checked":""}>${WD[w]}</label>`).join("")}</div>
     <p class="small muted" style="margin:0">${S.settings.exempt?"設定で「5問免除」がオンのため、免除科目の3 Sectionは入れていません。":"免除科目(登録講習修了者)も入っています。5問免除の人は「設定」でオンにすると外れます。"}${has?" 日付や曜日を変えたら「組み直す」を押してください。":""}</p>`;
 }
-function viewPlan(){
+function viewPlan(){ PC={}; try{ return viewPlanInner(); } finally{ PC=null; } }
+function viewPlanInner(){
   const P=PL(), t=today(), secs=planSecs(), N=secs.length;
   if(!P.sched){
     const c=planCfg(), L=studyDays(c.start,c.newEnd,c.rest).length;
@@ -1569,18 +1588,34 @@ function viewPlan(){
     return `<tr class="${a<=t&&t<=b?"wkcur":""}"><th class="stick">${i+1}</th><td class="tl">${md(a).slice(5)}〜${md(b).slice(5)}</td><td class="tl">${ph}</td><td class="tl">${sl(tx)}</td><td class="tl">${sl(dq)}</td><td>${all?`${dn}/${all}`:"—"}</td></tr>`;
   }).join("");
   // Sectionごとの表
-  const cell=(s,k,dt)=>{ const v=stepDate(s,k), au=stepAuto(s,k), over=!v&&dt&&dt<t;
-    return `<td><button class="ptg ${v?"on":""} ${over?"over":""}" data-ptog="${s.id}|${k}" ${au?'title="記録表の記録から自動で済"':""}>${v?`<b>✓</b><small>${md(v).slice(5)}${au?" 記録":""}</small>`:`<small>${dt?md(dt).slice(5):"—"}</small>`}</button></td>`; };
-  const rcell=(s,kd)=>{ const r=rounds(s,kd), nr=nextReview(s,kd);
-    return `<td><div class="prd"><button data-pround="${s.id}|${kd}|-" aria-label="1周取り消す" ${r.length?"":"disabled"}>−</button><span class="dots" title="${esc(r.map((x,i)=>`${i+1}周目 ${md(x)}`).join("\n"))}">${"●".repeat(r.length)}${"○".repeat(5-r.length)}</span><button data-pround="${s.id}|${kd}|+" aria-label="1周済にする" ${r.length>=5?"disabled":""}>＋</button></div>${nr&&r.length?`<small class="${nr.due<t?"lt":"muted"}">次 ${md(nr.due).slice(5)}</small>`:""}</td>`; };
+  const pdt=bk.pdate||t, ps=bk.psel;
+  const isSel=(s,key,i)=>ps&&ps.id===s.id&&ps.key===key&&(i==null||ps.i===i);
+  const one=(s,key,plan)=>{ const v=stepDate(s,key), au=stepAuto(s,key);
+    if(v) return `<td class="${isSel(s,key)?"selc":""}"><button class="ptg on" data-psel="${s.id}|${key}"><b>✓</b><small>${md(v).slice(5)}${au?" 記録":""}</small></button></td>`;
+    return `<td><button class="ptg add ${plan&&plan<t?"over":""}" data-padd="${s.id}|${key}" title="${md(pdt)}で記録"><span>+</span>${plan?`<small>予定 ${md(plan).slice(5)}</small>`:""}</button></td>`; };
+  const many=(s,key,plans,cls)=>{ const L=listOf(s,key);
+    return Array.from({length:5},(_,j)=>{ const r=L[j], pl=plans[j];
+      if(r) return `<td class="rc ${cls} ${isSel(s,key,j)?"selc":""}"><button class="ptg on" data-psel="${s.id}|${key}|${j}"><b>${md(r.d).slice(5)}</b>${r.auto?"<small>記録</small>":""}</button></td>`;
+      if(j===L.length) return `<td class="rc ${cls}"><button class="ptg add ${pl&&pl<t?"over":""}" data-padd="${s.id}|${key}" title="${md(pdt)}で${j+1}周目を記録"><span>+</span>${pl?`<small>${md(pl).slice(5)}</small>`:""}</button></td>`;
+      return `<td class="rc ${cls}"><span class="ptg"><small>${pl?md(pl).slice(5):""}</small></span></td>`; }).join(""); };
+  const cardPlans=(s,kd,sc)=>{ const n=rounds(s,kd).length, base=stepDate(s,kd+"c")||(kd==="t"?sc.t:sc.q), nr=nextReview(s,kd);
+    return Array.from({length:5},(_,j)=>j<n?"":(j===n&&nr)?nr.due:(base?addDays(base,PLAN_OFF[j]):"")); };
   let lastCat="";
   const srows=secs.map(s=>{ const sc=P.sched[s.id]||{};
-    const band=s.c!==lastCat?`<tr class="grp"><td colspan="8"><div class="grpin">${chip(s.c)}</div></td></tr>`:""; lastCat=s.c;
+    const band=s.c!==lastCat?`<tr class="grp"><td colspan="20"><div class="grpin">${chip(s.c)}</div></td></tr>`:""; lastCat=s.c;
     const cur=(sc.t===t||sc.q===t)?"cur":"";
     return `${band}<tr class="${cur}"><th class="stick chcell"><span class="lab">${esc(s.lab)}</span><span class="tt">${esc(s.title)}</span></th>
-      ${cell(s,"tr",sc.t)}${cell(s,"tc",sc.t)}${rcell(s,"t")}
-      <td class="small">${planDetail(s,"q")||"—"}</td>${cell(s,"qs",sc.q)}${cell(s,"qc",sc.q)}${rcell(s,"q")}</tr>`;
+      ${one(s,"tr",sc.t)}${one(s,"tc",sc.t)}${many(s,"tk",cardPlans(s,"t",sc),"incol")}
+      <td class="small" style="padding:0 6px">${planDetail(s,"q")||"—"}</td>${many(s,"qs",[sc.q],"")}${one(s,"qc",sc.q)}${many(s,"qk",cardPlans(s,"q",sc),"incol2")}</tr>`;
   }).join("");
+  const edit=(()=>{ if(!ps) return ""; const s=secs.find(x=>x.id===ps.id); if(!s) return "";
+    let r; if(LISTK.includes(ps.key)) r=listOf(s,ps.key)[ps.i]; else { const v=stepDate(s,ps.key); r=v?{d:v,auto:stepAuto(s,ps.key)}:null; }
+    if(!r) return "";
+    const lock=r.auto&&ps.key==="tr";
+    return `<div class="peditor"><div class="small"><b>${esc(s.lab)} ${esc(s.title)}</b><br>${esc(KEYL[ps.key])}${LISTK.includes(ps.key)?` ${ps.i+1}周目`:""}</div>
+      <label class="f" style="width:auto">日付<input type="date" id="psD" value="${esc(r.d)}" ${lock?"disabled":""}></label>
+      <button class="btn small danger" data-act="pseldel" ${r.auto?"disabled":""}>この記録を削除</button><button class="btn ghost small" data-act="pselclose">閉じる</button>
+      ${r.auto?`<span class="small muted" style="flex-basis:100%">${ps.key==="tr"?"教科書の記録表の読んだ記録から自動で入っています。直すときは記録表で直してください。":"問題集の記録表から自動で入っています。日付を変えるとこの表の記録として保存されます。"}</span>`:""}</div>`; })();
   return `${head("Study plan","勉強スケジュール",`${md(c.start)} 〜 ${md(c.end)} ・ 全${N} Section`)}
   ${planSeg()}
   <section class="sheet stack">
@@ -1600,8 +1635,10 @@ function viewPlan(){
   </section>
   <section class="sheet stack" style="padding-inline:14px">
     <div><span class="eyebrow">Sections</span><h2>Sectionごとの記録</h2></div>
-    <div class="sheetwrap"><table class="grid"><thead><tr><th class="stick">Section</th><th class="incol">教科書<br>読む</th><th class="incol">教科書<br>カード作成</th><th class="incol">教科書カード<br>周回(5周)</th><th>問題の範囲</th><th>問題を<br>解く</th><th>問題<br>カード作成</th><th>問題カード<br>周回(5周)</th></tr></thead><tbody>${srows}</tbody></table></div>
-    <p class="small muted" style="margin:0">マスを押すと今日の日付で「済」になり、もう一度押すと取り消せます。日付だけのマスは予定日で、過ぎているものは色が付きます。周回は「＋」で1周済、「−」で取り消し。開始日以降に、教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録を付けると、自動で済になります(開始日より前の記録は数えません)。</p>
+    <div class="toolbar"><label class="f" style="width:auto">入力する日付<input type="date" id="pDate" value="${esc(pdt)}" style="width:auto"></label>${pdt!==t?`<button class="btn ghost small" data-act="pdatetoday">今日に戻す</button>`:""}</div>
+    ${edit}
+    <div class="sheetwrap"><table class="grid ptable"><thead><tr><th class="stick">Section</th><th class="incol">教科書<br>読む</th><th class="incol">教科書<br>カード作成</th>${[1,2,3,4,5].map(i=>`<th class="incol">教科書カード<br>${i}周目</th>`).join("")}<th>問題の範囲</th>${[1,2,3,4,5].map(i=>`<th>問題を解く<br>${i}周目</th>`).join("")}<th>問題<br>カード作成</th>${[1,2,3,4,5].map(i=>`<th class="incol2">問題カード<br>${i}周目</th>`).join("")}</tr></thead><tbody>${srows}</tbody></table></div>
+    <p class="small muted" style="margin:0">「+」を押すと、上の「入力する日付」で記録します(ふだんは今日)。記録したマスを押すと、日付を直したり削除したりできます。「+」の下の小さい日付は予定日で、過ぎているものは色が付きます。暗記カードの予定は、作った日・翌日・3日後・1週間後・2週間後です。開始日以降に教科書の「記録表」で読んだ記録や、問題集でそのSectionの問題を全部解いた記録を付けると、自動で入ります(問題は全部をn回解くとn周目)。</p>
   </section>
   <section class="sheet stack">
     <div><span class="eyebrow">Settings</span><h2>期間と組み直し</h2></div>
@@ -2263,12 +2300,24 @@ document.addEventListener("click",e=>{
   if(d.act==="planrebuild"){ const c=planCfg(); const from=c.start>today()?c.start:today(); if(c.newEnd<from){ toast("「新しいSectionを終える日」を今日より後にしてください"); return; } makeSched(from); mark("plan"); toast("残りのSectionを組み直しました"); render(); return; }
   if(d.act==="plandel"){ if(!bk.planDel){ bk.planDel=true; render(); return; } S.plan={}; bk.planDel=false; mark("plan"); toast("スケジュールを削除しました"); render(); return; }
   if(d.act==="plandelno"){ bk.planDel=false; render(); return; }
-  if(d.pstep||d.ptog){ const [id,k]=(d.pstep||d.ptog).split("|"); const s=planSecs().find(x=>x.id===id); if(!s) return; const t0=today();
-    if(k==="tk"||k==="qk"){ const x=pdW(id); x[k]=x[k]||[]; if(d.pundo){ const i=x[k].lastIndexOf(t0); if(i>=0) x[k].splice(i,1); } else if(x[k].length<5) x[k].push(t0); }
+  if(d.pstep){ const [id,k]=d.pstep.split("|"); const s=planSecs().find(x=>x.id===id); if(!s) return; const t0=today();
+    if(LISTK.includes(k)){ const L=curList(s,k);
+      if(d.pundo){ if(k==="qs"){ const r=solveRounds(s); const i=r.map(x=>x.d).lastIndexOf(t0); if(i>=0&&r[i].auto){ toast("記録表の記録から自動で入っています"); return; } }
+        const i=L.lastIndexOf(t0); if(i>=0) L.splice(i,1); }
+      else if(L.length<5) L.push(t0);
+      setList(s,k,L); }
     else if(stepAuto(s,k)){ toast("記録表の記録から自動で済になっています"); return; }
-    else { const x=pdW(id); const on=d.pstep?!!d.pundo:!!x[k]; if(on) delete x[k]; else x[k]=t0; }
+    else { const x=pdW(id); if(d.pundo) delete x[k]; else x[k]=t0; }
     mark("plan"); render(); return; }
-  if(d.pround){ const [id,kd,op]=d.pround.split("|"); const x=pdW(id), k=kd+"k"; x[k]=x[k]||[]; if(op==="+"){ if(x[k].length<5) x[k].push(today()); } else x[k].pop(); mark("plan"); render(); return; }
+  if(d.padd){ const [id,k]=d.padd.split("|"); const s=planSecs().find(x=>x.id===id); if(!s) return; const dt=bk.pdate||today();
+    if(LISTK.includes(k)){ const L=curList(s,k); if(L.length>=5) return; L.push(dt); setList(s,k,L); } else pdW(id)[k]=dt;
+    bk.psel=null; mark("plan"); render(); return; }
+  if(d.psel){ const [id,k,i]=d.psel.split("|"); bk.psel={id,key:k,i:i==null?null:+i}; render(); return; }
+  if(d.act==="pselclose"){ bk.psel=null; render(); return; }
+  if(d.act==="pseldel"&&bk.psel){ const p=bk.psel, s=planSecs().find(x=>x.id===p.id); if(!s) return;
+    if(LISTK.includes(p.key)){ const L=curList(s,p.key); L.splice(p.i,1); setList(s,p.key,L); } else delete pdW(s.id)[p.key];
+    bk.psel=null; mark("plan"); toast("削除しました"); render(); return; }
+  if(d.act==="pdatetoday"){ bk.pdate=null; render(); return; }
   if(d.bbook){ bk.book=d.bbook; bk.edit=null; bk.open=null; bk.preview=null; bk.showImport=false; bk.logCh=""; render(); return; }
   if(d.bopen){ const opening=bk.open!==d.bopen||b.closest(".redo"); bk.open=opening?d.bopen:null; render(); if(opening){ const el=document.getElementById("detail-"+d.bopen); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); } return; }
   if(d.pen){ bk.pen=d.pen; render(); return; }
@@ -2434,6 +2483,10 @@ document.addEventListener("keydown",e=>{
  if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.reveal!==undefined){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("change",e=>{
   const t=e.target, s=S.settings;
+  if(t.id==="pDate"){ bk.pdate=t.value||null; render(); return; }
+  if(t.id==="psD"&&t.value&&bk.psel){ const p=bk.psel, sc=planSecs().find(x=>x.id===p.id); if(!sc) return;
+    if(LISTK.includes(p.key)){ const L=curList(sc,p.key); L[p.i]=t.value; setList(sc,p.key,L); bk.psel.i=Math.max(0,curList(sc,p.key).indexOf(t.value)); } else pdW(sc.id)[p.key]=t.value;
+    mark("plan"); toast("日付を直しました"); render(); return; }
   if(t.id==="pStart"||t.id==="pNewEnd"||t.id==="pEnd"){ const P=PL(); Object.assign(P,planCfg()); if(t.value) P[{pStart:"start",pNewEnd:"newEnd",pEnd:"end"}[t.id]]=t.value; mark("plan"); render(); return; }
   if(t.dataset.prest!==undefined){ const P=PL(); Object.assign(P,planCfg()); P.rest=[...document.querySelectorAll("[data-prest]")].filter(x=>x.checked).map(x=>+x.dataset.prest); mark("plan"); render(); return; }
   if(t.dataset.quiz){ fc.quiz[t.dataset.quiz]=t.value; return; }
